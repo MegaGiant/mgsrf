@@ -1,6 +1,8 @@
 # MGsrf
 **A .srf file extractor and packager for the You Don't Know Jack engine I wrote in Python**
 
+USAGE: `py mgsrf.py <extract/pack> <path to srf>`
+
 This was initially a challenge for myself to use AI to code way less, and I think I pulled it off quite well!
 
 NOTE: very likely to be extremely buggy, do feel free to modify the code for your own use
