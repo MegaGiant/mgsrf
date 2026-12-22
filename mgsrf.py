@@ -75,8 +75,9 @@ def savesrf(filename):
     makedir(filename)
     getpath(filename).write_bytes(srf)
 
-def errorexit(error):
-    input(str(error)+" - press enter to quit")
+def errorexit(error): #why does this exist??? like bro what was i thinking?????
+    #input(str(error)+" - press enter to quit")
+    print(error)
     sys.exit()
 
 def makedir(path):
@@ -249,6 +250,10 @@ def extract_audio():
     
     if typeof=="wav" and compression=="pcm":
         print(f"wav pcm, sample rate {samplerate}, samples {samples}")
+        print('Not supported - extracted as unknown')
+        extract_unknown()
+        return
+        """
         makedir(f"SRF/{filename}")
         with wave.open(getpath(f"SRF/{srffilename}/{filename}/{id}.wav"), "wb") as w:
             w.setnchannels(1)
@@ -258,13 +263,19 @@ def extract_audio():
             for i in range(0, len(sounddata), 2):
                 sounddata[i], sounddata[i+1] = sounddata[i+1], sounddata[i]
             w.writeframes(sounddata)
+        """
 
     elif typeof=="aiff" and compression=="pcm": 
         print(f"aiff pcm, sample rate {samplerate}, samples {samples}")
+        print('Not supported - extracted as unknown')
+        extract_unknown()
+        return
+        """
         makedir(f"SRF/{filename}")
         soundfile.write(getpath(f"SRF/{filename}/{id}.aiff"), sounddata, samplerate=samplerate, subtype="PCM_16", format="AIFF")
+        """
 
-    elif typeof=="aiff" and compression=="ima4":
+    elif typeof=="aiff" and compression=="ima4": # this literally makes the aifc file manually, i couldnt bother finding a package for it
         print(f"aifc ima4 adpcm, sample rate {samplerate}, samples {samples}, bitrate {bitrate}")
         final=bytearray()
         # aifc root
@@ -279,7 +290,7 @@ def extract_audio():
         final+=enc("big32",samples)
         final+=enc("big16", 16) # 16-bit audio
         # motorola i hate you for inventing the 80 bit float
-        final+=bytearray([0x40, 0x0D, 0xAC, 0x44, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+        final+=bytearray([0x40, 0x0D, 0xAC, 0x44, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]) # hardcoded to 22050 sample rate bc i hate motorola
         final+=enc("macroman", "IMA4")
         final+=bytearray([0x07])
         final+=enc("macroman", "IMA 4:1")
@@ -322,7 +333,6 @@ def pack_unknown(thing=None):
         "STR#",
         "ANS#",
         "qhdr",
-        "snd",
         "qhdrpadding",
         "Used",
         "Mtch",
@@ -418,9 +428,10 @@ def pack_qhdr():
             final+=enc("macroman", jsonf2["file"])[:64]
         final+=enc("uint16", jsonf2["u7"])
         final+=enc("uint8", jsonf2["answer index"])
-        final+=b'\x00'
-        final+=enc("binary", jsonf2["flags1"])
-        final+=enc("binary", jsonf2["flags2"])
+        if not (len(sys.argv)>3 and sys.argv[3]=="--old-extracts") and ("flags1" in jsonf2):
+            final+=b'\x00'
+            final+=enc("binary", jsonf2["flags1"])
+            final+=enc("binary", jsonf2["flags2"])
         with open(getpath(f"SRF/{srffilename}/qhdrpadding/{id}.raw"), "rb") as f:
             final+=bytearray(f.read())
         appenddata("qhdr",id,final)
@@ -466,6 +477,7 @@ def pack_audio():
                     if len(i.name) == 3:
                         audioname += "\x20"
                     appenddata(audioname,n.stem,final)
+                else: pack_unknown()
 
 
 
@@ -499,7 +511,7 @@ if mode=="extract":
             offset=btrb("big32",c,4)
             size=btrb("big32",c,4)
             print(filename, f" - {id}/{subcount}, Offset: {offset}, Size: {size}")
-
+            # fuck i would use the try/except thingy here but im lazeeee dont blame mee
             if filename=="STR ": extract_str()
             elif filename=="STRL" or filename=="Wrds" or filename=="Dcoy" or filename=="Mtch" or filename=="Root": extract_strl()
             elif filename=="STR#":extract_strhash()
