@@ -4,7 +4,6 @@ from pathlib import Path
 import sys
 import os
 import wave
-import soundfile
 import math
 
 os.chdir(Path(__file__).parent)
@@ -250,30 +249,32 @@ def extract_audio():
     
     if typeof=="wav" and compression=="pcm":
         print(f"wav pcm, sample rate {samplerate}, samples {samples}")
-        print('Not supported - extracted as unknown')
-        extract_unknown()
-        return
-        """
-        makedir(f"SRF/{filename}")
-        with wave.open(getpath(f"SRF/{srffilename}/{filename}/{id}.wav"), "wb") as w:
+        print('Support for wav pcm is experimental - please do share possible bugs!')
+        makedir(f"SRF/{srffilename}/{filename}")
+        with wave.open(str(getpath(f"SRF/{srffilename}/{filename}/{id}.wav")), "wb") as w:
             w.setnchannels(1)
             w.setsampwidth(2)
-            w.setframerate(22050)
+            w.setframerate(samplerate)
             sounddata = bytearray(sounddata)
-            for i in range(0, len(sounddata), 2):
-                sounddata[i], sounddata[i+1] = sounddata[i+1], sounddata[i]
             w.writeframes(sounddata)
-        """
+        with open(getpath(f"SRF/{srffilename}/{filename}/{id}-headers.raw"), "wb") as f:
+            f.write(rb(offset,84))
+        
 
     elif typeof=="aiff" and compression=="pcm": 
         print(f"aiff pcm, sample rate {samplerate}, samples {samples}")
-        print('Not supported - extracted as unknown')
-        extract_unknown()
-        return
-        """
-        makedir(f"SRF/{filename}")
-        soundfile.write(getpath(f"SRF/{filename}/{id}.aiff"), sounddata, samplerate=samplerate, subtype="PCM_16", format="AIFF")
-        """
+        print('Support for wav pcm is experimental - please do share possible bugs! (also you need the SOUNDFILE and NUMPY package for this)')
+        try:
+            #i am TOO LAZY to remake the aiff shit and all the things, even tho ik that aiff is just aifc without the ima4 shits but i just cannot be fucked to do so god damn
+            # ...yes i admit this is ai here but come on!! aiff pcm is so rare to appear in ydkj
+            # also have not tested -_-
+            import soundfile
+            import numpy
+            makedir(f"SRF/{srffilename}/{filename}")
+            soundfile.write(getpath(f"SRF/{srffilename}/{filename}/{id}.aiff"), numpy.frombuffer(sounddata, dtype=">i2").astype(numpy.int16), samplerate=samplerate, subtype="PCM_16", format="AIFF")
+        except Exception as e:
+            print(f'Error: {e}')
+            extract_unknown()
 
     elif typeof=="aiff" and compression=="ima4": # this literally makes the aifc file manually, i couldnt bother finding a package for it
         print(f"aifc ima4 adpcm, sample rate {samplerate}, samples {samples}, bitrate {bitrate}")
@@ -441,13 +442,14 @@ def pack_audio():
     global samplerate
     # filename=="snd " or filename[:2]=="Ma" or filename[:2]=="Me" or (filename[0]=="M" and filename[3]=="h")) and filename!="Mtch"
     for i in getpath(f"SRF/{srffilename}").iterdir():
-        if i.is_dir() and ((i.name=="snd" or i.name[:2]=="Ma" or i.name[:2]=="Me" or (i.name[0]=="M" and i.name[3]=="h")) and i.name!="Mtch") and (len(i.name)==3 or len(i.name)==4):
+        #if i.is_dir() and ((i.name=="snd" or i.name[:2]=="Ma" or i.name[:2]=="Me" or (i.name[0]=="M" and i.name[3]=="h")) and i.name!="Mtch") and (len(i.name)==3 or len(i.name)==4):
+        if i.is_dir() and ((i.name=="snd" or (i.name[0]=="M")) and i.name!="Mtch") and (len(i.name)==3 or len(i.name)==4):
             for n in i.iterdir():
                 data=bytearray()
-                with open(n, "rb") as f:
-                    data=bytearray(f.read())
                 
                 if n.suffix==".aifc":
+                    with open(n, "rb") as f:
+                        data=bytearray(f.read())
                     with open(n.with_name(n.stem + "-headers.raw"),"rb") as g:
                         audioheaders=bytearray(g.read())
                     final=bytearray()
@@ -477,6 +479,24 @@ def pack_audio():
                     if len(i.name) == 3:
                         audioname += "\x20"
                     appenddata(audioname,n.stem,final)
+
+                elif n.suffix==".wav":
+                    with open(n.with_name(n.stem + "-headers.raw"),"rb") as g:
+                        audioheaders=bytearray(g.read())
+                    with wave.open(str(n), "rb") as w:
+                        wavpcmframes=w.getnframes()
+                        sounddata=w.readframes(wavpcmframes)
+
+                    final=bytearray()
+                    final+=audioheaders[:42]
+                    final+=enc("big32",wavpcmframes)
+                    final+=audioheaders[46:84]
+                    final+=sounddata
+                    audioname = i.name
+                    if len(i.name) == 3:
+                        audioname += "\x20"
+                    appenddata(audioname,n.stem,final)
+
                 else: pack_unknown()
 
 
@@ -518,7 +538,8 @@ if mode=="extract":
             elif filename=="ANS#":extract_anshash()
             elif filename=="qhdr":extract_qhdr()
             elif filename=="Used":extract_used()
-            elif (filename=="snd " or filename[:2]=="Ma" or filename[:2]=="Me" or (filename[0]=="M" and filename[3]=="h")) and filename!="Mtch": extract_audio()
+            #elif (filename=="snd " or filename[:2]=="Ma" or filename[:2]=="Me" or (filename[0]=="M" and filename[3]=="h")) and filename!="Mtch": extract_audio()
+            elif (filename=="snd " or (filename[0]=="M")) and filename!="Mtch": extract_audio()
 
             else: extract_unknown()
         
