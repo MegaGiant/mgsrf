@@ -14,11 +14,13 @@ Supported "files" inside the SRF file:
 - ANS#
 - qhdr
 - Used
-- Audio formats - only IMA4 ADPCM (.aifc) supported currently!
+- Audio formats - only IMA4 ADPCM (.aifc) supported currently! (+ experimental WAV and AIFF)
 - Any "unknown" formats (will be dumped as raw)
 
 Graphics are not yet supported (they are extracted as unknown) but planned
 
 Source code will only have the latest version, check releases to get history of versions (i have developed MGsrf before i made the repo)
+
+Thanks to https://github.com/Mwyann/ydkjs/blob/master/extractor/SRF.bt for most of how SRF files work
 
 <sub>shoutouts to https://thereri.de/ (my main inspiration)</sub>
