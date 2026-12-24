@@ -131,7 +131,7 @@ def extract_unknown():
     print("filename:", repr(filename))
     makedir(f"SRF/{srffilename}/{filename}-unknown")
     with open(getpath(f"SRF/{srffilename}/{filename}-unknown/{id}.raw"), "wb") as f:
-        f.write(rb(offset, size-1))
+        f.write(rb(offset, size))
 
 def extract_strl():
     global id
@@ -181,13 +181,12 @@ def extract_used():
     c2=0
     final=[]
     while(rb(offset+c2,4)!=bytearray(b"\x00\x00\x00\x00") and c2<=size):
-        print(bt("macroman",rb(offset+c2,4)), rb(offset+c2,4)[3])
         if rb(offset+c2,4)[3]==0:
             final.append(bt("macroman",rb(offset+c2,4)[:3]))
-            print(bt("macroman",rb(offset+c2,4)[:3]))
         else:
             final.append(bt("macroman",rb(offset+c2,4)))
         c2+=8
+    print(final)
     jsonf.setdefault("Used",{})[str(id)]=final
     
 
@@ -213,7 +212,7 @@ def extract_qhdr():
     print(f"\"{final["title"]}\", {final["file"]}")
     final["u7"]=btrb2("uint16",c2,2)
     final["answer index"]=btrb2("uint8",c2,1)
-    c2+=1
+    final["u8"]=btrb2("uint8",c2,1)
     final["flags1"]=btrb2("binary",c2,1)
     final["flags2"]=btrb2("binary",c2,1)
     makedir(f"SRF/{srffilename}/qhdrpadding")
@@ -430,7 +429,7 @@ def pack_qhdr():
         final+=enc("uint16", jsonf2["u7"])
         final+=enc("uint8", jsonf2["answer index"])
         if not (len(sys.argv)>3 and sys.argv[3]=="--old-extracts") and ("flags1" in jsonf2):
-            final+=b'\x00'
+            final+=enc("uint8", jsonf2["u8"])
             final+=enc("binary", jsonf2["flags1"])
             final+=enc("binary", jsonf2["flags2"])
         with open(getpath(f"SRF/{srffilename}/qhdrpadding/{id}.raw"), "rb") as f:
@@ -447,7 +446,7 @@ def pack_audio():
             for n in i.iterdir():
                 data=bytearray()
                 
-                if n.suffix==".aifc":
+                if n.suffix==".aifc" or n.suffix==".aiff":
                     with open(n, "rb") as f:
                         data=bytearray(f.read())
                     with open(n.with_name(n.stem + "-headers.raw"),"rb") as g:
@@ -495,7 +494,7 @@ def pack_audio():
                     audioname = i.name
                     if len(i.name) == 3:
                         audioname += "\x20"
-                    appenddata(audioname,n.stem,final)
+                    appenddata(audioname,n.stem,final)               
 
                 else: pack_unknown()
 
